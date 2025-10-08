@@ -1,0 +1,225 @@
+---
+title: "Prueba de Chi-cuadrada"
+author: "Dra. Aline Pingarroni"
+date: "`r Sys.Date()`"
+format:
+  html:
+    theme: flatly
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: false
+editor: visual
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+# 1. Introducción al estudio
+
+En este ejemplo estudiaremos si la **presencia de la rana *Hyla sp.*** depende del tipo de **hábitat**.\
+Los sitios de muestreo se clasificaron como *bosque* o *pastizal*, y en cada uno se registró si la especie estaba presente o ausente.
+
+**Pregunta de investigación:**\
+\> ¿Existe una relación entre el tipo de hábitat y la presencia de la rana *Hyla sp.*?
+
+**Hipótesis:**
+
+-   H₀: el hábitat y la presencia de la rana son independientes.\
+-   H₁: existe asociación entre el tipo de hábitat y la presencia de la rana.
+
+# 2. Estructura y manejo de la base de datos
+
+Antes de hacer cualquier análisis estadístico, es fundamental **organizar adecuadamente la base de datos**.
+
+En este caso, cada fila representa **un sitio muestreado** y cada columna una variable:
+
+| ID_Sitio | Hábitat  | Presencia |
+|----------|----------|-----------|
+| 1        | Bosque   | 1         |
+| 2        | Bosque   | 1         |
+| 3        | Bosque   | 0         |
+| 4        | Pastizal | 1         |
+| ...      | ...      | ...       |
+
+-   `Hábitat`: niveles del factor (Bosque / Pastizal)\
+-   `Presencia`: niveles del factor (1 = presente, 0 = ausente)
+
+## 2.1 Cargar paquetes
+
+```{r}
+library(dplyr)
+library(ggplot2)
+```
+
+## 2.2 Simular la base de datos
+
+```{r}
+set.seed(123)
+
+datos_ranas <- data.frame(
+  ID_Sitio = 1:50,
+  Habitat = c(rep("Bosque", 25), rep("Pastizal", 25)),
+  Presencia = c(rep(1, 18), rep(0, 7),   # Bosque: 18 presencias, 7 ausencias
+                rep(1, 10), rep(0, 15))  # Pastizal: 10 presencias, 15 ausencias
+)
+```
+
+## 2.3 Visualizar los primeros registros
+
+```{r}
+head(datos_ranas)
+```
+
+## 2.4 Inspeccionar estructura y variables
+
+```{r}
+str(datos_ranas)
+summary(datos_ranas)
+```
+
+## 2.5 Manipulaciones básicas con `dplyr`
+
+### Filtrar observaciones
+
+```{r}
+datos_bosque <- datos_ranas %>% 
+  filter(Habitat == "Bosque")
+head(datos_bosque)
+```
+
+### Seleccionar columnas
+
+```{r}
+datos_ranas %>% 
+  select(ID_Sitio, Presencia)
+```
+
+### Crear nuevas variables (mutate)
+
+```{r}
+datos_ranas <- datos_ranas %>% 
+  mutate(Estado_Rana = ifelse(Presencia == 1, "Presente", "Ausente"))
+head(datos_ranas)
+```
+
+### Resumir conteos por categoría
+
+```{r}
+datos_ranas %>% 
+  count(Habitat, Estado_Rana)
+```
+
+# 3. Tabla de contingencia
+
+```{r}
+tabla_ranas <- table(datos_ranas$Habitat, datos_ranas$Estado_Rana)
+tabla_ranas
+```
+
+# 4. Prueba de Ji-cuadrado (χ²)
+
+## Hipótesis
+
+-   H₀: el tipo de hábitat y la presencia de la rana son **independientes**.\
+-   H₁: hay **asociación** entre el tipo de hábitat y la presencia.
+
+## Aplicar la prueba en R
+
+```{r}
+prueba_chi <- chisq.test(tabla_ranas,  correct = FALSE)
+prueba_chi
+```
+
+El estadístico χ² mide la magnitud de la discrepancia entre lo que observaste y lo que se esperaría si no hubiera relación (es decir, si H₀ fuera cierta). Por sí mismo:
+
+```         
+•   Valores de χ² cercanos a 0 → las frecuencias observadas y esperadas son casi iguales → no hay diferencia.
+•   Valores de χ² grandes → las observaciones se alejan de lo esperado → mayor evidencia contra H₀.
+```
+
+## Frecuencias esperadas
+
+```{r}
+prueba_chi$expected
+```
+
+Esto significa:
+
+	•	Si hábitat y presencia fueran independientes, esperarías:
+	•	14 presencias y 11 ausencias en cada tipo de hábitat.
+
+## Residuos estandarizados
+
+```{r}
+prueba_chi$residuals
+```
+
+a) Bosque–Presente = +1.069
+	•	El número de ranas presentes en bosque es un poco mayor de lo esperado (18 observadas vs. 14 esperadas).
+	•	Residuo positivo → más de lo esperado.
+
+b) Pastizal–Presente = −1.069
+	•	En pastizal hay menos ranas de lo esperado (10 vs. 14).
+	•	Residuo negativo → menos de lo esperado.
+
+c) Bosque–Ausente = −1.206
+	•	Hay menos ausencias de lo esperado en el bosque (7 vs. 11).
+	•	Residuo negativo → las ausencias son raras en bosque.
+
+d) Pastizal–Ausente = +1.206
+	•	Hay más ausencias de lo esperado en pastizal (15 vs. 11).
+
+¿Qué nos dicen ecológicamente?
+
+Aunque los residuos no son grandes (ninguno supera ±2), todos apuntan en la misma dirección coherente con la interpretación general:
+
+	•	Bosque → más ranas, menos ausencias.
+	•	Pastizal → menos ranas, más ausencias.
+
+# 5. Redacción de resultados
+La presencia de Hyla sp. difirió significativamente entre tipos de hábitat. La prueba de Ji-cuadrado de independencia indicó una asociación significativa entre el hábitat y la presencia de la especie (χ²(1, n = 50) = 5.19, p = 0.023). En el bosque se registraron más individuos de los esperados bajo independencia, mientras que en el pastizal las presencias fueron menores de lo esperado. Este patrón sugiere una preferencia de Hyla sp. por hábitats boscosos o una mayor adecuación ecológica de estos ambientes.
+
+# 6. Interpretación ecológica
+
+El resultado indica que la **presencia de la rana *Hyla sp.* no ocurre al azar**, sino que está asociada al hábitat.\
+Las ranas son más frecuentes en el **bosque** que en el **pastizal**, lo que sugiere una **preferencia de hábitat** o mejores condiciones microambientales.
+
+# 7. Gráfica de barras
+
+```{r}
+ggplot(datos_ranas, aes(x = Habitat, fill = Estado_Rana)) +
+  geom_bar(position = position_dodge(width = 0.9), color = "gray20") +
+  geom_text(stat = "count",
+            aes(label = after_stat(count)),
+            position = position_dodge(width = 0.9),
+            vjust = -0.3,
+            size = 3.5) +
+  scale_fill_manual(values = c("Presente" = "#1b9e77", "Ausente" = "#d95f02")) +
+  labs(
+    title = "Presencia de *Hyla sp.* según tipo de hábitat",
+    x = "Tipo de hábitat",
+    y = "Número de sitios",
+    fill = "Estado de la rana"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    legend.position = "top"
+  )
+```
+
+# 7. Conclusiones
+
+-   La estructura adecuada de la base de datos permite realizar análisis eficientes.\
+-   La prueba de **Ji-cuadrado (χ²)** evalúa relaciones entre variables **categóricas**.\
+-   Se encontró **asociación significativa** entre el tipo de hábitat y la presencia de la rana *Hyla sp.*\
+-   Este tipo de análisis es clave para **evaluar preferencias ecológicas** o **efectos del hábitat en la distribución de especies.**
+
+# Referencias
+
+-   Zar, J. H. (2010). *Biostatistical Analysis* (5th ed.). Pearson.\
+-   Quinn, G. P., & Keough, M. J. (2002). *Experimental Design and Data Analysis for Biologists*. Cambridge University Press.\
+-   Gotelli, N. J., & Ellison, A. M. (2013). *A Primer of Ecological Statistics*. Sinauer Associates.\
+-   Sokal, R. R., & Rohlf, F. J. (2012). *Biometry* (4th ed.). W.H. Freeman.
